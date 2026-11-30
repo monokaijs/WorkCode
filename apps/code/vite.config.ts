@@ -4,5 +4,8 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
-  build: { target: 'es2022', outDir: '../../dist/code', emptyOutDir: true },
+  build: {
+    sourcemap: true,
+    rolldownOptions: { output: { sourcemapIgnoreList: /node_modules[\\/](?!workos-sdk[\\/])/ } },
+    target: 'es2022', outDir: '../../dist/code', emptyOutDir: true },
 });

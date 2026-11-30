@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowUpRight, ChevronRight, Code2, FileCode2, FolderOpen, Fo
 import { errorMessage, store } from '../workspace';
 import CodeDialog from './CodeDialog';
 import ProjectPane from './ProjectPane';
-import { checkPath, isNative, linuxProjects, projects, type Folder, type Project } from '../../../packages/sdk/code-projects';
+import { onWorkspaceResumed } from 'workos-sdk/lifecycle';
+import { checkPath, isNativeProjectHost, linuxProjects, projects, type Folder, type Project } from 'workos-sdk/projects';
 import './code.css';
 
 export interface ProjectTarget { id: string; path?: string; serial: number }
@@ -73,8 +74,7 @@ export default function CodeWorkbench(props: Props) {
   }), [props.registerGuard]);
   useEffect(() => {
     const refresh = () => { void paneRefresh.current?.(); };
-    window.addEventListener('workspace:resume', refresh);
-    return () => window.removeEventListener('workspace:resume', refresh);
+    return onWorkspaceResumed(refresh);
   }, []);
 
   const saveSelection = (value: Project | null) => {
@@ -117,7 +117,7 @@ export default function CodeWorkbench(props: Props) {
       const values = await store.getPreference<Project[]>(recentKey, []);
       if (!active) return;
       setRecent(values);
-      if (isNative) void projects.hosts().then(list => { if (active) setHosts(list); }).catch(() => {});
+      if (isNativeProjectHost()) void projects.hosts().then(list => { if (active) setHosts(list); }).catch(() => {});
       if (props.copy) return;
       const last = await store.getPreference<Project | null>(lastKey(windowID), null);
       if (active && last && !current.current && !generation.current) await select(last.id, false);
@@ -136,12 +136,12 @@ export default function CodeWorkbench(props: Props) {
 
   const closeFolderModal = () => { if (!busy) setModal(null); };
   function pickFolder(mode: 'Open Folder' | 'New Project') {
-    if (!isNative && mode === 'Open Folder') { importInput.current?.click(); return; }
+    if (!isNativeProjectHost() && mode === 'Open Folder') { importInput.current?.click(); return; }
     setName(''); setModalError(''); setTrail([]); setFolders([]); setModal(mode);
   }
   const parent = trail.at(-1);
   useEffect(() => {
-    if (!isNative || !modal) return;
+    if (!isNativeProjectHost() || !modal) return;
     let active = true;
     setFolders([]);
     setModalError('');
@@ -189,12 +189,12 @@ export default function CodeWorkbench(props: Props) {
   }
   return <div className="code-app">
     {project && !props.copy ? <ProjectPane key={project.id} project={project}
-      remote={isNative ? { connect: () => void connectHost(), openFolder: openRemoteFolder } : undefined} target={props.target?.id === project.id && props.target.path
+      remote={isNativeProjectHost() ? { connect: () => void connectHost(), openFolder: openRemoteFolder } : undefined} target={props.target?.id === project.id && props.target.path
       ? { path: props.target.path, serial: props.target.serial } : undefined} copied={copied} report={report} register={register} onHome={async () => {
         if (paneGuard.current && !await paneGuard.current()) return;
         setProject(null);
         saveSelection(null);
-        if (isNative) void projects.clear().catch(report);
+        if (isNativeProjectHost()) void projects.clear().catch(report);
       }} /> : <div className="code-welcome">
       <header className="code-welcome-bar"><span className="code-brand"><Code2 size={18} />Code</span>
         <button className="code-secondary" onClick={() => props.copy ? props.onCancelCopy() : setShowLibrary(value => !value)}>
@@ -203,18 +203,18 @@ export default function CodeWorkbench(props: Props) {
       <div className="code-welcome-content">
         <div className="code-app-icon"><Code2 size={36} strokeWidth={1.4} /></div>
         <h1>{props.copy ? 'Save to Project' : 'Code'}</h1>
-        <p>{props.copy ? 'Choose a project for this library file.' : isNative ? 'Open a folder on this device or on an SSH host.' : 'Open a folder to start working on its files.'}</p>
+        <p>{props.copy ? 'Choose a project for this library file.' : isNativeProjectHost() ? 'Open a folder on this device or on an SSH host.' : 'Open a folder to start working on its files.'}</p>
         <div className="code-welcome-actions">
           <button className="code-primary" disabled={loading} onClick={() => pickFolder('Open Folder')}><FolderOpen size={16} />Open Folder</button>
           <button className="code-secondary" disabled={loading} onClick={() => pickFolder('New Project')}><FolderPlus size={16} />New Project</button>
-          {isNative && <button className="code-secondary" disabled={loading} onClick={() => void connectHost()}><Server size={16} />Connect to SSH Host…</button>}
+          {isNativeProjectHost() && <button className="code-secondary" disabled={loading} onClick={() => void connectHost()}><Server size={16} />Connect to SSH Host…</button>}
           {!props.copy && <button className="code-secondary" disabled={loading} onClick={props.openFile}><FileCode2 size={16} />Open File</button>}
         </div>
         {loading && <p role="status">Opening Code…</p>}
         {recent.length > 0 && <section className="code-recent" aria-label="Recent Projects"><h2>Recent Projects</h2>
           {recent.slice(0, 8).map(item => <button key={item.id} onClick={() => { void select(item.id, true).catch(report); }}>
             {item.ssh || item.id.startsWith('remote-') ? <Server size={15} /> : <FolderOpen size={15} />}
-            <span>{item.name}<small>{isNative ? describe(item, hosts) : 'Browser project'}</small></span><ArrowUpRight size={14} />
+            <span>{item.name}<small>{isNativeProjectHost() ? describe(item, hosts) : 'Browser project'}</small></span><ArrowUpRight size={14} />
           </button>)}
         </section>}
         {hosts.length > 0 && !props.copy && <section className="code-recent" aria-label="SSH Hosts"><h2>SSH Hosts</h2>
@@ -243,7 +243,7 @@ export default function CodeWorkbench(props: Props) {
     </div>}
     {notice && <div className="code-notice" role="status"><span>{notice}</span><button className="code-icon" onClick={() => setNotice('')} aria-label="Dismiss message"><X size={16} /></button></div>}
     {modal && <CodeDialog title={modal === 'Open Folder' && trail[0]?.id.startsWith('remote-') ? `Open Folder on ${trail[0].name}` : modal} close={closeFolderModal}>
-      {isNative && <>
+      {isNativeProjectHost() && <>
         <div className="code-folder-nav">
           <button className="code-icon" aria-label="Parent folder" disabled={!parent || busy} onClick={() => setTrail(trail.slice(0, -1))}><ArrowLeft size={16} /></button>
           <span>{trail.length ? trail.map(folder => folder.name).join(' / ') : 'Files locations'}</span>
@@ -261,7 +261,7 @@ export default function CodeWorkbench(props: Props) {
         });
       }}>
         {modal === 'New Project' && <label className="code-field">Project name<input className="code-input" value={name} onChange={event => setName(event.target.value)} placeholder="my-project" required /></label>}
-        {modal === 'New Project' && isNative && <p>Location · {parent ? describe(parent, hosts) : '~/Projects (shared with Linux)'}</p>}
+        {modal === 'New Project' && isNativeProjectHost() && <p>Location · {parent ? describe(parent, hosts) : '~/Projects (shared with Linux)'}</p>}
         {modalError && <p className="code-error" role="alert">{modalError}</p>}
         <div className="code-dialog-actions"><button type="button" className="code-secondary" disabled={busy} onClick={closeFolderModal}>Cancel</button>
           <button className="code-primary" disabled={busy || (modal === 'Open Folder' ? !parent : !name.trim())}>{modal === 'Open Folder' ? 'Open This Folder' : 'Create Project'}</button></div>

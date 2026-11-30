@@ -6,7 +6,7 @@ import CodeMenu, { type MenuItem } from './CodeMenu';
 import ProjectTree, { FileMark, menuPoint } from './ProjectTree';
 import type { LanguageService } from './language';
 import type { LanguageAction, LanguageActions, Location, OutlineItem, Problem } from './languageTypes';
-import { checkPath, isNative, nameOf, openProjectShell, parentOf, projects, sourceFile, type Project } from '../../../packages/sdk/code-projects';
+import { checkPath, isNativeProjectHost, nameOf, openProjectShell, parentOf, projects, sourceFile, type Project } from 'workos-sdk/projects';
 import { dirty, useProjectFiles, type Buffer } from './useProjectFiles';
 import { errorMessage } from '../workspace';
 
@@ -122,7 +122,7 @@ export default function ProjectPane({ project, target, copied, onHome, report, r
   /** Diagnostics run once the project has JavaScript or TypeScript. */
   const sources = entries.filter(entry => !entry.directory && sourceFile(entry.path)).length + session.tabs.filter(sourceFile).length;
   /** Linux and SSH projects have a real shell in the bottom panel. */
-  const hasTerminal = isNative && Boolean(project.ssh || project.linux);
+  const hasTerminal = isNativeProjectHost() && Boolean(project.ssh || project.linux);
   /** An SSH project's id starts with its saved connection; `host` names it. */
   const host = project.host ?? 'SSH';
   const hostLocation = { id: project.id.split('/')[0], name: host };

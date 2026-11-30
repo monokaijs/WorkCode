@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowDownToLine, Check, FolderInput, LoaderCircle } from 'lucide-react';
-import type { DocumentRecord } from '../../../packages/sdk';
+import type { DocumentRecord } from 'workos-sdk/workspace';
 import { useDocumentDraft } from '../useDocumentDraft';
 import { errorMessage, store, type CodeData } from '../workspace';
 import { useDirtyState } from './appContext';

@@ -8,7 +8,7 @@ import { lintGutter, setDiagnostics } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { editorPalette } from './editorPalette';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumbers, rectangularSelection } from '@codemirror/view';
-import { nameOf, sourceFile } from '../../../packages/sdk/code-projects';
+import { nameOf, sourceFile } from 'workos-sdk/projects';
 import type { LanguageAction, LanguageActions, Problem } from './languageTypes';
 
 export interface EditorHandle {

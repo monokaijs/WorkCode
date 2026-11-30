@@ -9,7 +9,9 @@
     "build": "npm run check && vite build --config apps/code/vite.config.ts && node scripts/package-code.mjs",
     "preview": "vite preview --config apps/code/vite.config.ts",
     "build:code-ui": "rustc --edition=2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=z -C panic=abort -C strip=symbols web/src/code/ui/workbench.rs -o web/src/code/ui/workbench.wasm",
-    "release:zip": "npm run build && python3 scripts/release.py"
+    "release:zip": "npm run build && python3 scripts/release.py",
+    "check:sdk-boundary": "node scripts/check-sdk-boundary.mjs apps web/src",
+    "prebuild": "npm run check:sdk-boundary"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
@@ -21,14 +23,14 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.15",
     "@lezer/highlight": "1.2.5",
-    "@noble/hashes": "2.4.0",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
     "lucide-react": "1.79.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript-service": "npm:typescript@5.9.3"
+    "typescript-service": "npm:typescript@5.9.3",
+    "workos-sdk": "1.0.0"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

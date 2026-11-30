@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createWorkspaceId, type DocumentRecord } from '../../packages/sdk';
+import { createWorkspaceId, type DocumentRecord } from 'workos-sdk/workspace';
 import { errorCode, errorMessage, store } from './workspace';
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict';

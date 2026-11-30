@@ -22,7 +22,6 @@
   },
   "include": [
     "web/src",
-    "apps/code",
-    "packages"
+    "apps/code"
   ]
 }

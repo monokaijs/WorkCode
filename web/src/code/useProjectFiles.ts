@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { errorCode, errorMessage, store } from '../workspace';
 import { editorText } from './ProjectEditor';
-import { nameOf, projects, sourceFile, type Entry, type FileVersion, type Project } from '../../../packages/sdk/code-projects';
+import { nameOf, projects, sourceFile, type Entry, type FileVersion, type Project } from 'workos-sdk/projects';
 
 export interface Buffer {
   path: string;

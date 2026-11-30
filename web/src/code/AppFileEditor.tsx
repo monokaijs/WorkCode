@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import type { AppFile } from '../../../packages/sdk/app-context';
+import type { AppFile } from 'workos-sdk';
 import CodeDialog from './CodeDialog';
 import FileWorkspace from './FileWorkspace';
 import { editorText, type EditorLanguage } from './ProjectEditor';

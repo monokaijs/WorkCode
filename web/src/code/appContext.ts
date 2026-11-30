@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { createAppContext } from '../../../packages/sdk/app-context';
+import { createAppContext } from 'workos-sdk';
 
 export const codeApp = createAppContext('code');
 

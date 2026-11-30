@@ -1,4 +1,4 @@
-import { createWorkspaceStore, type DocumentRecord } from '../../packages/sdk';
+import { createWorkspaceStore, type DocumentRecord } from 'workos-sdk/workspace';
 
 export const store = createWorkspaceStore();
 export type AppId = 'files' | 'code' | 'pdf';

@@ -1,3 +1,4 @@
+import { onPDFGesture, updatePDFNavigation } from 'workos-sdk/lifecycle';
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -13,17 +14,16 @@ export default function PDFViewer({ data }: { data: PDFData }) {
   useEffect(() => {
     const element = viewport.current;
     if (!pdf || !element) return;
-    const gesture = (event: Event) => {
-      const { kind, value } = (event as CustomEvent<{ kind: string; value: number }>).detail ?? {};
-      if (!Number.isFinite(value)) return;
+    return onPDFGesture(element, (kind, value) => {
       if (kind === 'zoom') setZoom(previous => Math.min(2, Math.max(0.5, previous * value)));
       if (kind === 'smart') setZoom(previous => previous > 1.05 ? 1 : 2);
       if (kind === 'rotate') setRotation(previous => (previous + (value > 0 ? 90 : 270)) % 360);
       if (kind === 'page') setPage(previous => Math.min(pdf.numPages, Math.max(1, previous + Math.sign(value))));
-    };
-    element.addEventListener('workos-pdf-gesture', gesture);
-    return () => element.removeEventListener('workos-pdf-gesture', gesture);
+    });
   }, [pdf]);
+  useEffect(() => {
+    if (viewport.current) updatePDFNavigation(viewport.current, page > 1, page < (pdf?.numPages ?? 0), !!pdf && !loading && !error);
+  }, [page, pdf, loading, error]);
   useEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -63,8 +63,7 @@ export default function PDFViewer({ data }: { data: PDFData }) {
   }, [pdf, page, zoom, width, rotation]);
   return <div className="pdf-viewer">
     <div className="pdf-toolbar"><div className="control-group"><button className="tool-button" aria-label="Previous page" disabled={!pdf || page <= 1} onClick={() => setPage(value => value - 1)}><ChevronLeft size={18} /></button><span>Page {page} <span className="muted">of {pdf?.numPages ?? '—'}</span></span><button className="tool-button" aria-label="Next page" disabled={!pdf || page >= pdf.numPages} onClick={() => setPage(value => value + 1)}><ChevronRight size={18} /></button></div><div className="control-group"><button className="tool-button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom(value => Math.max(0.5, value - 0.25))}><Minus size={17} /></button><span>{Math.round(zoom * 100)}%</span><button className="tool-button" aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(value => Math.min(2, value + 0.25))}><Plus size={17} /></button></div></div>
-    <div className="pdf-canvas-area" ref={viewport} data-workos-pdf={pdf && !loading && !error ? 'ready' : undefined}
-      data-can-go-back={page > 1} data-can-go-forward={page < (pdf?.numPages ?? 0)}>{loading && <div className="editor-loading"><LoaderCircle className="spin" size={22} /> Opening PDF…</div>}{error ? <div className="inline-error" role="alert">{error} The original file is still available to export.</div> : <canvas ref={canvas} aria-label={`PDF page ${page}`} role="img" />}</div>
+    <div className="pdf-canvas-area" ref={viewport}>{loading && <div className="editor-loading"><LoaderCircle className="spin" size={22} /> Opening PDF…</div>}{error ? <div className="inline-error" role="alert">{error} The original file is still available to export.</div> : <canvas ref={canvas} aria-label={`PDF page ${page}`} role="img" />}</div>
     <div className="editor-footer"><span>{data.fileName}</span><span>Read-only · Original preserved</span></div>
   </div>;
 }

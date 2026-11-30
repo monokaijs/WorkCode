@@ -1,5 +1,5 @@
 import { ChevronRight, File, Folder, FolderOpen } from 'lucide-react';
-import { nameOf, parentOf, type Entry } from '../../../packages/sdk/code-projects';
+import { nameOf, parentOf, type Entry } from 'workos-sdk/projects';
 
 interface Props {
   entries: Entry[];

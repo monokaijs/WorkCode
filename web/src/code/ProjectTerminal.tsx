@@ -1,6 +1,7 @@
+import { onWorkspaceAppearanceChange } from 'workos-sdk/lifecycle';
 import { useEffect, useRef } from 'react';
 import type { Terminal } from '@xterm/xterm';
-import type { openProjectShell } from '../../../packages/sdk/code-projects';
+import type { openProjectShell } from 'workos-sdk/projects';
 import '@xterm/xterm/css/xterm.css';
 
 /** Reads a CSS color as #rrggbb, which xterm needs, by painting it. */
@@ -36,8 +37,7 @@ export default function ProjectTerminal({ shell, visible, report }: {
       const view = new Terminal({ fontSize: 12.5, lineHeight: 1.2, cursorBlink: true, allowProposedApi: false,
         fontFamily: getComputedStyle(host.current!).getPropertyValue('--code-mono') || undefined, theme: themeOf(host.current!) });
       // Follow the WorkOS appearance when it changes.
-      const appearance = new MutationObserver(() => { if (host.current) view.options.theme = themeOf(host.current); });
-      appearance.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-workspace-appearance'] });
+      const stopAppearance = onWorkspaceAppearanceChange(() => { if (host.current) view.options.theme = themeOf(host.current); });
       const fit = new FitAddon();
       terminal.current = view;
       view.loadAddon(fit);
@@ -49,7 +49,7 @@ export default function ProjectTerminal({ shell, visible, report }: {
       observer.observe(host.current!);
       resize();
       if (host.current!.clientHeight) view.focus();
-      disposeView = () => { observer.disconnect(); appearance.disconnect(); view.dispose(); terminal.current = null; };
+      disposeView = () => { observer.disconnect(); stopAppearance(); view.dispose(); terminal.current = null; };
       async function read() {
         const encoded = await shell.read();
         if (disposed) return;

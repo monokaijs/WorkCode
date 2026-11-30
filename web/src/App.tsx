@@ -1,10 +1,11 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronRight, Circle, Code2, FileCode2, FileText, Files, FolderOpen, Grid2X2, HardDrive, LoaderCircle, Plus, Search, Trash2, Upload, X, AlertCircle, RefreshCw } from 'lucide-react';
-import { openCode, openNativePDF, type DocumentRecord, type DocumentKind } from '../../packages/sdk';
+import { openCode, openNativePDF, type DocumentRecord, type DocumentKind } from 'workos-sdk/workspace';
 import { bootstrap, errorCode, errorMessage, exportDocument, humanDate, noteText, store, type AppId, type CodeData, type PDFData } from './workspace';
 import type { LibraryCopy, ProjectTarget } from './code/CodeWorkbench';
 import { codeApp } from './code/appContext';
-import type { AppFile } from '../../packages/sdk/app-context';
+import type { AppFile } from 'workos-sdk';
+import { notifyWorkspaceResumed, readWorkspaceLaunch, registerWorkspaceLifecycle } from 'workos-sdk/lifecycle';
 import type { OpenFile } from './code/AppFileEditor';
 const AppFileEditor = import.meta.env.MODE === 'workos-host' ? () => null : lazy(() => import('./code/AppFileEditor'));
 const CodeWorkbench = import.meta.env.MODE === 'workos-host' ? () => null : lazy(() => import('./code/CodeWorkbench'));
@@ -17,7 +18,6 @@ type ConfirmOptions = { title: string; message: string; confirmLabel?: string; d
 type Ask = (options: ConfirmOptions) => Promise<boolean>;
 type Notify = (message: string, type?: Notice['type']) => void;
 
-declare global { interface Window { workspaceFlush?: Guard; workspaceBeforeClose?: Guard; workspaceResume?: Guard; workspaceOpenDocument?: (id: string) => Promise<boolean>; workspaceOpenProject?: (id: string, path?: string) => Promise<boolean> } }
 const navItems = [
   { id: 'files' as const, label: 'Files', icon: Files, subtitle: 'Everything you’re working on, in one place.' },
   { id: 'code' as const, label: 'Code', icon: Code2, subtitle: '' },
@@ -46,23 +46,23 @@ function ConfirmationDialog({ value, finish }: { value: ConfirmOptions; finish: 
 }
 
 export default function App() {
-  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const params = useMemo(() => readWorkspaceLaunch(), []);
   const standalone = document.documentElement.hasAttribute('data-code-app') || location.pathname.endsWith('/code.html');
-  const embedded = standalone || params.get('embedded') === '1';
+  const embedded = standalone || params.embedded;
   // Inside a Workspace desktop window: the window chrome supplies the title bar.
-  const desktopWindow = embedded && params.get('desktop') === '1';
-  const initialApp = knownApp(params.get('app')) ? params.get('app') as AppId : standalone ? 'code' : 'files';
+  const desktopWindow = embedded && params.desktop;
+  const initialApp = knownApp(params.app) ? params.app as AppId : standalone ? 'code' : 'files';
   const [app, setApp] = useState<AppId>(initialApp), [documents, setDocuments] = useState<DocumentRecord[]>([]), [selectedId, setSelectedId] = useState<string | null>(null), [loading, setLoading] = useState(true), [fatal, setFatal] = useState(''), [search, setSearch] = useState(''), [notice, setNotice] = useState<Notice | null>(null), [operation, setOperation] = useState(false), [confirmation, setConfirmation] = useState<(ConfirmOptions & { resolve: (value: boolean) => void }) | null>(null);
   const [openingFile, setOpeningFile] = useState(false);
   const [external, setExternal] = useState<OpenFile>();
   const [editorEpoch, setEditorEpoch] = useState(0);
   const [copy, setCopy] = useState<LibraryCopy>();
   const [target, setTarget] = useState<ProjectTarget | undefined>(() => {
-    const id = params.get('project');
-    return id ? { id, path: params.get('path') ?? undefined, serial: 0 } : undefined;
+    const id = params.project;
+    return id ? { id, path: params.path ?? undefined, serial: 0 } : undefined;
   });
   const sequence = useRef(0);
-  const rawWindowID = params.get('window') ?? '';
+  const rawWindowID = params.windowID ?? '';
   const windowID = /^[a-f0-9-]{36}$/i.test(rawWindowID) ? rawWindowID : embedded ? 'phone' : 'browser';
   const workbench = app === 'code' && (!selectedId || Boolean(copy));
   const guard = useRef<Guard>(defaultGuard), fileInput = useRef<HTMLInputElement>(null), operationRef = useRef(false), bootingRef = useRef(true);
@@ -85,8 +85,8 @@ export default function App() {
     void bootstrap().then(async records => {
       setDocuments(records);
       let nextApp = initialApp;
-      let selected = params.get('document');
-      if (!embedded && !params.has('app')) {
+      let selected = params.document;
+      if (!embedded && params.app === null) {
         const last = await store.getPreference<{ app?: string; selectedId?: string; selections?: Partial<Record<AppId, string>> }>('workspace.view.v1', {});
         if (knownApp(last.app)) nextApp = last.app;
         if (last.selections && typeof last.selections === 'object') { for (const item of navItems) { const id = last.selections[item.id]; if (typeof id === 'string' && records.some(record => record.id === id && appForKind(record.kind) === item.id)) lastSelection.current[item.id] = id; } }
@@ -144,8 +144,8 @@ export default function App() {
       const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
       if (text.includes('\0')) throw new Error('Choose a UTF-8 text file.');
       if (standalone && import.meta.env.MODE !== 'workos-host') {
-        const { isNative, projects } = await import('../../packages/sdk/code-projects');
-        if (isNative) await projects.clear();
+        const { isNativeProjectHost, projects } = await import('workos-sdk/projects');
+        if (isNativeProjectHost()) await projects.clear();
       }
       setCopy(undefined); setTarget(undefined); setSelectedId(null);
       setExternal({ handle, version, text });
@@ -180,10 +180,23 @@ export default function App() {
       const oldSelected = documents.find(item => item.id === selectedId), newSelected = fresh.find(item => item.id === selectedId);
       if (oldSelected && newSelected && oldSelected.revision !== newSelected.revision) setEditorEpoch(value => value + 1);
       if (selectedId && !newSelected) setSelectedId(null);
-      setDocuments(fresh); window.dispatchEvent(new Event('workspace:resume')); return true;
+      setDocuments(fresh); notifyWorkspaceResumed(); return true;
     } catch (error) { notify(`Could not refresh your workspace: ${errorMessage(error)}`, 'error'); return false; } finally { endOperation(); }
   }, [documents, selectedId, notify, beginOperation, endOperation]);
-  useEffect(() => { const beforeClose = async () => { if (!beginOperation()) return false; try { if (!await guard.current()) return false; await pendingView.current.catch(() => {}); return true; } finally { endOperation(); } }; window.workspaceFlush = beforeClose; window.workspaceBeforeClose = beforeClose; window.workspaceResume = refreshWorkspace; window.workspaceOpenDocument = openDocument; window.workspaceOpenProject = openProject; const focus = () => { void refreshWorkspace(); }; window.addEventListener('focus', focus); return () => { delete window.workspaceFlush; delete window.workspaceBeforeClose; delete window.workspaceResume; delete window.workspaceOpenDocument; delete window.workspaceOpenProject; window.removeEventListener('focus', focus); }; }, [openDocument, openProject, refreshWorkspace, beginOperation, endOperation]);
+  useEffect(() => {
+    const flush = async () => {
+      if (!beginOperation()) return false;
+      try {
+        if (!await guard.current()) return false;
+        await pendingView.current.catch(() => {});
+        return true;
+      } finally { endOperation(); }
+    };
+    const unregister = registerWorkspaceLifecycle({ flush, resume: refreshWorkspace, openDocument, openProject });
+    const focus = () => { void refreshWorkspace(); };
+    window.addEventListener('focus', focus);
+    return () => { unregister(); window.removeEventListener('focus', focus); };
+  }, [openDocument, openProject, refreshWorkspace, beginOperation, endOperation]);
   const newCodeFile = async () => {
     if (!beginOperation()) return;
     try {
